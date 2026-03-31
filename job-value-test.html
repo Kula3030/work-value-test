@@ -1,0 +1,1559 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>工作性价比测试</title>
+  <meta name="description" content="输入薪资、工时、通勤、WFH、年假、学历与年限，生成工作性价比评分与维度分析报告。" />
+  <style>
+    :root{
+      /* 赛博朋克（霓虹深色）：好看归好看，别拿它当护眼模式 */
+      --bg: #070611;
+      --card: rgba(14, 12, 28, .58);
+      --card2: rgba(18, 14, 40, .78);
+      --text: rgba(244, 246, 255, .94);
+      --muted: rgba(244, 246, 255, .62);
+      --line: rgba(255, 255, 255, .10);
+      --shadow: 0 18px 60px rgba(0,0,0,.55);
+      --shadow2: 0 12px 38px rgba(0,0,0,.42);
+      --accent: #ff2bd6;   /* 霓虹粉 */
+      --accent2: #00e5ff;  /* 霓虹青 */
+      --accent3: #7c3aed;  /* 电紫 */
+      --good: #00f5a0;
+      --warn: #ffd300;
+      --bad: #ff3b6b;
+      --radius: 18px;
+      --radius2: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    }
+    *{ box-sizing: border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(920px 520px at 12% 10%, rgba(255,43,214,.22), transparent 55%),
+        radial-gradient(980px 560px at 88% 18%, rgba(0,229,255,.16), transparent 60%),
+        radial-gradient(960px 620px at 75% 95%, rgba(124,58,237,.16), transparent 62%),
+        linear-gradient(180deg, rgba(255,255,255,.02), rgba(0,0,0,0)),
+        var(--bg);
+    }
+    a{ color: var(--accent2); text-decoration: none; }
+    body::before{
+      content:"";
+      position: fixed;
+      inset: -40vh -20vw auto -20vw;
+      height: 70vh;
+      background:
+        radial-gradient(closest-side at 18% 45%, rgba(255,43,214,.26), transparent 72%),
+        radial-gradient(closest-side at 58% 26%, rgba(0,229,255,.18), transparent 72%),
+        radial-gradient(closest-side at 86% 62%, rgba(124,58,237,.18), transparent 74%);
+      filter: blur(26px);
+      pointer-events:none;
+      z-index:-1;
+    }
+    body::after{
+      /* 微弱扫描线：网感 but 克制 */
+      content:"";
+      position: fixed;
+      inset: 0;
+      pointer-events:none;
+      z-index:-1;
+      background: repeating-linear-gradient(
+        180deg,
+        rgba(255,255,255,.020) 0px,
+        rgba(255,255,255,.020) 1px,
+        rgba(0,0,0,0) 3px,
+        rgba(0,0,0,0) 6px
+      );
+      mix-blend-mode: overlay;
+      opacity: .35;
+    }
+    .wrap{
+      width:min(1100px, calc(100% - 48px));
+      margin: 36px auto 56px;
+      display:grid;
+      grid-template-columns: 1.05fr .95fr;
+      gap: 18px;
+    }
+    @media (max-width: 980px){
+      .wrap{ grid-template-columns: 1fr; }
+    }
+    header{
+      grid-column: 1 / -1;
+      display:flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 6px;
+    }
+    .topbar{
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+      font-weight: 760;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      user-select: none;
+    }
+    .brandMark{
+      width: 28px; height: 28px;
+      border-radius: 10px;
+      background:
+        radial-gradient(12px 12px at 28% 28%, rgba(255,255,255,.90), rgba(255,255,255,0) 62%),
+        linear-gradient(135deg, rgba(255,43,214,1), rgba(0,229,255,1));
+      box-shadow:
+        0 16px 34px rgba(255,43,214,.22),
+        0 10px 24px rgba(0,229,255,.14);
+      border: 1px solid rgba(255,255,255,.16);
+    }
+    .topActions{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content:flex-end;
+    }
+    .hero{
+      border-radius: 22px;
+      border: 1px solid rgba(255,255,255,.12);
+      background:
+        linear-gradient(180deg, rgba(18,14,40,.78), rgba(12,10,24,.52)),
+        radial-gradient(900px 280px at 12% 0%, rgba(255,43,214,.22), transparent 62%),
+        radial-gradient(900px 280px at 92% 18%, rgba(0,229,255,.16), transparent 64%);
+      backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      position: relative;
+    }
+    .hero::after{
+      content:"";
+      position:absolute;
+      inset:auto -40px -60px -40px;
+      height: 160px;
+      background:
+        radial-gradient(closest-side at 22% 10%, rgba(255,43,214,.26), transparent 72%),
+        radial-gradient(closest-side at 66% 22%, rgba(0,229,255,.18), transparent 72%),
+        radial-gradient(closest-side at 90% 70%, rgba(124,58,237,.16), transparent 72%);
+      filter: blur(24px);
+      pointer-events:none;
+    }
+    .heroInner{
+      padding: 18px 18px 14px;
+      display:grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap: 14px;
+      align-items: stretch;
+      position: relative;
+      z-index: 1;
+    }
+    @media (max-width: 860px){
+      .heroInner{ grid-template-columns: 1fr; }
+    }
+    .title{
+      display:flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    h1{
+      margin:0;
+      letter-spacing: -0.02em;
+      font-size: 30px;
+      line-height: 1.12;
+    }
+    .sub{
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.55;
+      max-width: 68ch;
+    }
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(18,14,40,.42);
+      backdrop-filter: blur(12px);
+      border-radius: 999px;
+      box-shadow: 0 10px 26px rgba(0,0,0,.26);
+      color: rgba(244,246,255,.78);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .pill code{ font-family: var(--mono); font-size: 11px; color: rgba(244,246,255,.72); }
+    .card{
+      border-radius: var(--radius);
+      border: 1px solid rgba(255,255,255,.12);
+      background: linear-gradient(180deg, rgba(18,14,40,.55), rgba(10,8,22,.46));
+      backdrop-filter: blur(14px);
+      box-shadow: var(--shadow2);
+      overflow:hidden;
+    }
+    .card .hd{
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .card .hd .k{
+      display:flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .card .hd .k .t{
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+    .card .hd .k .d{
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .card .bd{ padding: 16px 18px 18px; }
+    form{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 560px){
+      form{ grid-template-columns: 1fr; }
+    }
+    label{
+      display:flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+      color: rgba(244,246,255,.78);
+    }
+    .field{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(18,14,40,.62);
+      box-shadow:
+        0 14px 30px rgba(0,0,0,.26),
+        0 0 0 1px rgba(255,43,214,.08) inset;
+    }
+    input, select{
+      width: 100%;
+      border: 0;
+      outline: none;
+      background: transparent;
+      font-size: 14px;
+      color: var(--text);
+      font-family: var(--sans);
+    }
+    input::placeholder{ color: rgba(244,246,255,.38); }
+    .unit{
+      font-family: var(--mono);
+      font-size: 12px;
+      color: rgba(244,246,255,.52);
+      white-space: nowrap;
+    }
+    .actions{
+      grid-column: 1 / -1;
+      display:flex;
+      gap: 10px;
+      align-items:center;
+      justify-content: space-between;
+      margin-top: 4px;
+    }
+    .btn{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(18,14,40,.60);
+      box-shadow: 0 16px 34px rgba(0,0,0,.28);
+      cursor: pointer;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      user-select: none;
+    }
+    .btn:hover{
+      box-shadow:
+        0 18px 44px rgba(0,0,0,.34),
+        0 0 0 1px rgba(0,229,255,.14) inset;
+    }
+    .btn:focus-visible{
+      outline: 2px solid rgba(0,229,255,.55);
+      outline-offset: 2px;
+    }
+    .btn.primary{
+      background: linear-gradient(135deg, rgba(255,43,214,1), rgba(0,229,255,1));
+      border-color: rgba(255,255,255,.16);
+      color: #fff;
+      box-shadow:
+        0 18px 44px rgba(255,43,214,.18),
+        0 18px 44px rgba(0,229,255,.12);
+    }
+    .btn.ghost{
+      background: rgba(255,255,255,.06);
+      color: rgba(244,246,255,.86);
+      box-shadow: 0 14px 30px rgba(0,0,0,.26);
+    }
+    .btn:active{ transform: translateY(1px); }
+    .note{
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .err{
+      display:none;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,59,107,.30);
+      background: rgba(255,59,107,.10);
+      color: rgba(244,246,255,.90);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    .scoreRow{
+      display:flex;
+      align-items:center;
+      gap: 16px;
+    }
+    .ring{
+      width: 120px;
+      height: 120px;
+      flex: 0 0 auto;
+      position: relative;
+      display:grid;
+      place-items:center;
+    }
+    .ring svg{
+      width: 120px;
+      height: 120px;
+      transform: rotate(-90deg);
+    }
+    .ring .center{
+      position:absolute;
+      inset:0;
+      display:flex;
+      flex-direction: column;
+      align-items:center;
+      justify-content:center;
+      gap: 2px;
+    }
+    .ring .center .num{
+      font-size: 28px;
+      font-weight: 760;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+    .ring .center .tag{
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .scoreText .headline{
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      margin: 0 0 6px;
+    }
+    .scoreText .desc{
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .chips{
+      display:flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .chip{
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(18,14,40,.40);
+      padding: 8px 10px;
+      font-size: 12px;
+      color: rgba(244,246,255,.78);
+      box-shadow: 0 12px 26px rgba(0,0,0,.22);
+    }
+    .dims{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .dim{
+      padding: 12px 12px;
+      border-radius: var(--radius2);
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(18,14,40,.44);
+      box-shadow: 0 14px 30px rgba(0,0,0,.26);
+      display:flex;
+      gap: 12px;
+      align-items:flex-start;
+    }
+    .dim .emoji{ font-size: 18px; line-height: 1; margin-top: 1px; }
+    .dim .meta{ flex: 1; min-width: 0; }
+    .dim .meta .top{
+      display:flex;
+      align-items:baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .dim .meta .name{
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dim .meta .value{
+      font-family: var(--mono);
+      color: rgba(244,246,255,.60);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .bar{
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.08);
+      overflow:hidden;
+      border: 1px solid rgba(255,255,255,.10);
+      margin-bottom: 8px;
+    }
+    .bar > i{
+      display:block;
+      height:100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(255,43,214,1), rgba(0,229,255,1));
+      transition: width .55s cubic-bezier(.2,.9,.2,1);
+    }
+    .dim .meta .comment{
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .footer{
+      grid-column: 1 / -1;
+      margin-top: 6px;
+      color: rgba(244,246,255,.48);
+      font-size: 12px;
+      line-height: 1.6;
+      display:flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .tiny{
+      font-family: var(--mono);
+      opacity: .8;
+    }
+    .hidden{ display:none; }
+
+    /* Bento 面板（网感版） */
+    .bento{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    @media (max-width: 560px){
+      .bento{ grid-template-columns: 1fr; }
+    }
+    .panel{
+      padding: 12px 12px;
+      border-radius: var(--radius2);
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(18,14,40,.42);
+      box-shadow: 0 14px 30px rgba(0,0,0,.26);
+    }
+    .panelHd{
+      display:flex;
+      align-items:baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .panelHd .name{
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      font-size: 13px;
+    }
+    .panelHd .tip{
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--mono);
+      white-space: nowrap;
+    }
+    .stats{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .stat{
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background:
+        linear-gradient(180deg, rgba(18,14,40,.72), rgba(12,10,24,.50));
+      padding: 10px 10px;
+      box-shadow: 0 14px 28px rgba(0,0,0,.26);
+      min-height: 76px;
+    }
+    .stat .k{
+      font-size: 12px;
+      color: rgba(244,246,255,.66);
+      margin-bottom: 6px;
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .stat .v{
+      font-size: 16px;
+      font-weight: 760;
+      letter-spacing: -0.02em;
+      color: rgba(244,246,255,.92);
+      line-height: 1.15;
+    }
+    .stat .s{
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .simList, .actionList{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .simItem, .actionItem{
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(18,14,40,.62);
+      padding: 10px 10px;
+      box-shadow: 0 14px 28px rgba(0,0,0,.26);
+    }
+    .simItem .top, .actionItem .top{
+      display:flex;
+      align-items:baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .simItem .ttl, .actionItem .ttl{
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      font-size: 13px;
+      display:flex;
+      align-items:center;
+      gap: 8px;
+    }
+    .delta{
+      font-family: var(--mono);
+      font-size: 12px;
+      white-space: nowrap;
+      color: rgba(244,246,255,.70);
+    }
+    .simItem .desc, .actionItem .desc{
+      margin: 0;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    /* 方法弹窗 */
+    dialog{
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 18px;
+      padding: 0;
+      width: min(680px, calc(100% - 32px));
+      box-shadow: 0 22px 60px rgba(0,0,0,.18);
+      background: rgba(12,10,24,.86);
+      backdrop-filter: blur(18px);
+    }
+    dialog::backdrop{
+      background: rgba(0,0,0,.35);
+    }
+    .dlgHd{
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--line);
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .dlgHd .t{
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .dlgBd{
+      padding: 14px 16px 16px;
+      color: rgba(244,246,255,.84);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .dlgBd code{
+      font-family: var(--mono);
+      font-size: 12px;
+      background: rgba(255,255,255,.08);
+      padding: 2px 6px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,.10);
+    }
+    .dlgBd ul{ margin: 10px 0 0 18px; }
+    .dlgBd li{ margin: 6px 0; }
+
+    /* 打印优化 */
+    @media print{
+      body{ background: #fff !important; }
+      body::before{ display:none !important; }
+      body::after{ display:none !important; }
+      .topActions, #fillDemo, #resetBtn, #copyBtn, #jsonBtn, #printBtn, #howBtn{ display:none !important; }
+      .card{ box-shadow:none !important; background:#fff !important; }
+      .pill{ box-shadow:none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="topbar">
+        <div class="brand" aria-label="品牌">
+          <span class="brandMark" aria-hidden="true"></span>
+          <span>打工人雷达</span>
+        </div>
+        <div class="topActions">
+          <button class="btn ghost" id="howBtn" type="button" title="查看算法说明">算法说明（别杠）</button>
+          <div class="pill" title="本页面不上传数据，仅在本地浏览器计算">
+            <span>隐私</span><code>local-only</code>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero" aria-label="页头介绍">
+        <div class="heroInner">
+          <div class="title">
+            <h1>工作性价比测试</h1>
+            <div class="sub">把数字交出来：你是在「拿钱」还是在「捐命」？输入薪资、工时、通勤、WFH、年假、学历与年限，我会给你一份霓虹风的毒舌报告（含 emoji 点评 + 情景模拟）。</div>
+            <div class="chips" style="margin-top:10px;">
+              <span class="chip">6 个维度开盒</span>
+              <span class="chip">有效时薪真相</span>
+              <span class="chip">what-if 模拟</span>
+              <span class="chip">复制/导出/留档</span>
+            </div>
+          </div>
+          <div class="panel" style="align-self:stretch;">
+            <div class="panelHd">
+              <div class="name">开算</div>
+              <div class="tip">hot · spicy</div>
+            </div>
+            <div class="note" style="margin-bottom:10px;">
+              适合对比 offer：别再用“感觉还行”骗自己了。把它当成你的打工体检单。
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <a class="btn primary" href="#form" style="text-decoration:none;">立刻开喷</a>
+              <button class="btn ghost" type="button" id="fillDemo2">来一组典型数据</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="card" aria-label="输入区">
+      <div class="hd">
+        <div class="k">
+          <div class="t">把底牌交出来</div>
+          <div class="d">单位：年薪「万元」；时间「小时」；天数「天」。别装不懂。</div>
+        </div>
+        <button class="btn ghost" id="fillDemo" type="button" title="填充一组示例数据">一键典型打工人</button>
+      </div>
+      <div class="bd">
+        <form id="form">
+          <label>
+            年薪（万元）
+            <div class="field">
+              <input id="salaryWan" inputmode="decimal" placeholder="例如 35" />
+              <span class="unit">万元/年</span>
+            </div>
+          </label>
+
+          <label>
+            每周工作天数
+            <div class="field">
+              <input id="workDays" inputmode="numeric" placeholder="例如 5" />
+              <span class="unit">天/周</span>
+            </div>
+          </label>
+
+          <label>
+            每天总工时
+            <div class="field">
+              <input id="workHours" inputmode="decimal" placeholder="例如 9" />
+              <span class="unit">小时/天</span>
+            </div>
+          </label>
+
+          <label>
+            每天通勤时间
+            <div class="field">
+              <input id="commuteHours" inputmode="decimal" placeholder="例如 1.5" />
+              <span class="unit">小时/天</span>
+            </div>
+          </label>
+
+          <label>
+            WFH 天数
+            <div class="field">
+              <input id="wfhDays" inputmode="numeric" placeholder="例如 2" />
+              <span class="unit">天/周</span>
+            </div>
+          </label>
+
+          <label>
+            年假天数
+            <div class="field">
+              <input id="leaveDays" inputmode="numeric" placeholder="例如 10" />
+              <span class="unit">天/年</span>
+            </div>
+          </label>
+
+          <label>
+            学历
+            <div class="field">
+              <select id="education">
+                <option value="junior">专科</option>
+                <option value="bachelor" selected>本科</option>
+                <option value="master">硕士</option>
+                <option value="phd">博士</option>
+              </select>
+            </div>
+          </label>
+
+          <label>
+            工作年限
+            <div class="field">
+              <input id="years" inputmode="decimal" placeholder="例如 5" />
+              <span class="unit">年</span>
+            </div>
+          </label>
+
+          <div class="actions">
+            <div class="note">
+              通勤只算「到岗天」，WFH 不能超过工作天数。想钻空子？先学会填数字。
+            </div>
+            <div style="display:flex; gap:10px; align-items:center;">
+              <button class="btn ghost" id="resetBtn" type="button">清空（重新做人）</button>
+              <button class="btn primary" type="submit">生成毒舌报告</button>
+            </div>
+          </div>
+        </form>
+        <div class="err" id="errBox" role="alert"></div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="报告区">
+      <div class="hd">
+        <div class="k">
+          <div class="t">判决书</div>
+          <div class="d">最终评分 + 拆解 + 现场点评</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
+          <button class="btn ghost" id="copyBtn" type="button" title="复制一份纯文本吐槽到剪贴板">复制吐槽</button>
+          <button class="btn ghost" id="jsonBtn" type="button" title="导出本次输入与报告 JSON（证据留存）">导出证据(JSON)</button>
+          <button class="btn ghost" id="printBtn" type="button" title="打印/保存为 PDF（留档）">打印（留档）</button>
+          <span class="pill" id="modelTag" title="可在源码中调整权重与阈值">
+            <span>模型</span><code>v1</code>
+          </span>
+        </div>
+      </div>
+      <div class="bd">
+        <div class="grid">
+          <div class="scoreRow">
+            <div class="ring" aria-label="最终性价比评分">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle cx="60" cy="60" r="48" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="10" />
+                <circle id="ringProg" cx="60" cy="60" r="48" fill="none" stroke="url(#g1)" stroke-linecap="round" stroke-width="10"
+                        stroke-dasharray="302" stroke-dashoffset="302" />
+                <defs>
+                  <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#ff2bd6"/>
+                    <stop offset="100%" stop-color="#00e5ff"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div class="center">
+                <div class="num" id="finalScore">—</div>
+                <div class="tag" id="finalTag">等待输入</div>
+              </div>
+            </div>
+            <div class="scoreText">
+              <p class="headline" id="headline">把数字交出来，我来告诉你这份工到底值不值。</p>
+              <p class="desc" id="summary">提示：这是对比工具，不是安慰剂。你看到什么，就是什么。</p>
+              <div class="chips" id="chips"></div>
+            </div>
+          </div>
+
+          <div class="bento" aria-label="关键指标与情景模拟">
+            <div class="panel">
+              <div class="panelHd">
+                <div class="name">关键指标</div>
+                <div class="tip">no sugar</div>
+              </div>
+              <div class="stats" id="stats"></div>
+            </div>
+            <div class="panel">
+              <div class="panelHd">
+                <div class="name">情景模拟</div>
+                <div class="tip">if you dare</div>
+              </div>
+              <div class="simList" id="sim"></div>
+            </div>
+          </div>
+
+          <div class="panel" aria-label="建议动作">
+            <div class="panelHd">
+              <div class="name">建议动作</div>
+              <div class="tip">do something</div>
+            </div>
+            <div class="actionList" id="actionsList"></div>
+          </div>
+
+          <div class="dims" id="dims" aria-label="维度列表"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">
+      <div>免责声明：本工具不负责安慰，也不负责背锅。你可以把它当作「打工体检单」。</div>
+      <div class="tiny" id="tinyMeta"></div>
+    </div>
+  </div>
+
+  <dialog id="howDlg" aria-label="算法说明">
+    <div class="dlgHd">
+      <div class="t">算法说明（别杠）</div>
+      <button class="btn ghost" id="closeHow" type="button">关闭</button>
+    </div>
+    <div class="dlgBd">
+      <div style="margin-bottom:10px;">
+        核心逻辑很简单：把你卖掉的时间折算清楚，然后看它到底值几个钱。
+      </div>
+      <ul>
+        <li><b>周投入</b> = <code>每周工作天数×每天工时</code> + <code>到岗天数×通勤时间</code></li>
+        <li><b>有效周数</b> ≈ <code>52 - 年假天数/5</code>（粗略按 5 天/周折算）</li>
+        <li><b>有效时薪</b> ≈ <code>年薪(元) ÷ (周投入×有效周数)</code></li>
+        <li><b>阶段期望</b>：学历与年限只做“轻微校准”（用于成长匹配，权重很低，别上纲上线）。</li>
+      </ul>
+      <div style="margin-top:12px; color:rgba(244,246,255,.60); font-size:12px;">
+        提醒：阈值与权重是「相对刻度」，用来对比不同工作方案。你要更贴近行业/城市/个人偏好？改源码就行，别跟自己较劲。
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    // ===== 小工具 =====
+    const $ = (id) => document.getElementById(id);
+    const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+    const round1 = (x) => Math.round(x * 10) / 10;
+    const round0 = (x) => Math.round(x);
+
+    function lerp(a,b,t){ return a + (b-a) * t; }
+
+    function scoreFromBreakpoints(x, points){
+      // points: [{x, s}] 升序；超出范围会夹紧
+      if (!points || points.length < 2) return 50;
+      if (x <= points[0].x) return points[0].s;
+      if (x >= points[points.length-1].x) return points[points.length-1].s;
+      for (let i=0;i<points.length-1;i++){
+        const p0 = points[i], p1 = points[i+1];
+        if (x >= p0.x && x <= p1.x){
+          const t = (x - p0.x) / (p1.x - p0.x);
+          return lerp(p0.s, p1.s, t);
+        }
+      }
+      return 50;
+    }
+
+    function tagFor(score){
+      if (score >= 85) return {tag:"血赚", color:"var(--good)"};
+      if (score >= 70) return {tag:"还挺香", color:"var(--good)"};
+      if (score >= 55) return {tag:"一般般", color:"var(--warn)"};
+      if (score >= 40) return {tag:"有点亏", color:"var(--warn)"};
+      return {tag:"离谱", color:"var(--bad)"};
+    }
+
+    function eduLabel(v){
+      return ({junior:"专科", bachelor:"本科", master:"硕士", phd:"博士"})[v] || "未知";
+    }
+
+    function eduFactor(v){
+      return ({junior:0.95, bachelor:1.00, master:1.10, phd:1.20})[v] || 1.0;
+    }
+
+    function expFactor(years){
+      // 经验越多，期望的「时薪」也会抬升一些（但不是线性暴涨）
+      const y = clamp(years, 0, 30);
+      // 0年=0.92，5年≈1.00，10年≈1.08，20年≈1.18
+      return 0.92 + 0.013 * Math.min(y, 10) + 0.005 * Math.max(0, y - 10);
+    }
+
+    function fmtCurrencyPerHour(rmbPerHour){
+      // 不强行写“元”，用“¥/h”更短；用户输入年薪通常默认人民币
+      if (!isFinite(rmbPerHour)) return "—";
+      return "≈ " + round0(rmbPerHour) + " ¥/h";
+    }
+
+    function fmtHours(x){
+      if (!isFinite(x)) return "—";
+      if (x >= 1000) return round0(x) + " h";
+      return round1(x) + " h";
+    }
+
+    function setError(msg){
+      const box = $("errBox");
+      if (!msg){
+        box.style.display = "none";
+        box.textContent = "";
+        return;
+      }
+      box.style.display = "block";
+      box.textContent = msg;
+    }
+
+    function setRing(score){
+      const c = $("ringProg");
+      const circumference = 2 * Math.PI * 48; // r=48
+      const s = clamp(score, 0, 100);
+      const offset = circumference * (1 - s/100);
+      c.style.strokeDasharray = String(circumference.toFixed(0));
+      c.style.strokeDashoffset = String(offset.toFixed(0));
+    }
+
+    function buildDim({emoji, name, score, value, comment}){
+      const wrap = document.createElement("div");
+      wrap.className = "dim";
+      wrap.innerHTML = `
+        <div class="emoji" aria-hidden="true">${emoji}</div>
+        <div class="meta">
+          <div class="top">
+            <div class="name">${name}</div>
+            <div class="value">${value ?? ""}</div>
+          </div>
+          <div class="bar" aria-hidden="true"><i style="width:${clamp(score,0,100).toFixed(0)}%"></i></div>
+          <p class="comment">${comment}</p>
+        </div>
+      `;
+      return wrap;
+    }
+
+    function buildChips(items){
+      const el = $("chips");
+      el.innerHTML = "";
+      items.filter(Boolean).forEach(t=>{
+        const c = document.createElement("span");
+        c.className = "chip";
+        c.textContent = t;
+        el.appendChild(c);
+      });
+    }
+
+    function buildStats(items){
+      const el = $("stats");
+      el.innerHTML = "";
+      items.forEach(it=>{
+        const d = document.createElement("div");
+        d.className = "stat";
+        d.innerHTML = `
+          <div class="k"><span>${it.k}</span><span style="opacity:.7">${it.badge ?? ""}</span></div>
+          <div class="v">${it.v}</div>
+          <div class="s">${it.s}</div>
+        `;
+        el.appendChild(d);
+      });
+    }
+
+    function buildSim(items){
+      const el = $("sim");
+      el.innerHTML = "";
+      items.forEach(it=>{
+        const d = document.createElement("div");
+        d.className = "simItem";
+        d.innerHTML = `
+          <div class="top">
+            <div class="ttl">${it.emoji ?? "🔧"}<span>${it.ttl}</span></div>
+            <div class="delta">${it.delta}</div>
+          </div>
+          <p class="desc">${it.desc}</p>
+        `;
+        el.appendChild(d);
+      });
+    }
+
+    function buildActions(items){
+      const el = $("actionsList");
+      el.innerHTML = "";
+      items.forEach(it=>{
+        const d = document.createElement("div");
+        d.className = "actionItem";
+        d.innerHTML = `
+          <div class="top">
+            <div class="ttl">${it.emoji ?? "✅"}<span>${it.ttl}</span></div>
+            <div class="delta">${it.badge ?? ""}</div>
+          </div>
+          <p class="desc">${it.desc}</p>
+        `;
+        el.appendChild(d);
+      });
+    }
+
+    // ===== 评分模型（v1）=====
+    function computeReport(input){
+      const salaryRmbYear = input.salaryWan * 10000; // 1万=10000
+      const workDays = input.workDays;
+      const wfhDays = input.wfhDays;
+      const officeDays = Math.max(0, workDays - wfhDays);
+
+      const weeklyWorkHours = workDays * input.workHours;
+      const weeklyCommuteHours = officeDays * input.commuteHours;
+      const weeklyTotalHours = weeklyWorkHours + weeklyCommuteHours;
+
+      // 把年假折算成“平均每周减少的工作日”，再折算成小时（用于“有效时薪”）
+      // 说明：年假主要改善“全年总投入时间”；在维度上我们也单独给“假期福利”打分。
+      const leaveWeeks = input.leaveDays / 5; // 粗略假设5天/周
+      const effectiveWeeks = Math.max(52 - leaveWeeks, 1);
+
+      const annualTotalHours = weeklyTotalHours * effectiveWeeks;
+      const salaryPerHour = salaryRmbYear / annualTotalHours;
+
+      // 维度1：薪资效率（核心）
+      const payScore = scoreFromBreakpoints(salaryPerHour, [
+        {x: 40, s: 20},
+        {x: 80, s: 45},
+        {x: 120, s: 62},
+        {x: 180, s: 78},
+        {x: 260, s: 90},
+        {x: 360, s: 96},
+      ]);
+
+      // 维度2：时间成本（周总投入 vs 40h）
+      const timeScore = scoreFromBreakpoints(weeklyTotalHours, [
+        {x: 30, s: 95},
+        {x: 40, s: 85},
+        {x: 45, s: 72},
+        {x: 50, s: 58},
+        {x: 55, s: 45},
+        {x: 60, s: 32},
+        {x: 70, s: 18},
+      ]);
+
+      // 维度3：通勤负担（按到岗日计算）
+      const commutePerOfficeDay = input.commuteHours;
+      const commuteScore = scoreFromBreakpoints(commutePerOfficeDay, [
+        {x: 0.0, s: 96},
+        {x: 0.5, s: 85},
+        {x: 1.0, s: 70},
+        {x: 1.5, s: 55},
+        {x: 2.0, s: 40},
+        {x: 3.0, s: 20},
+      ]);
+
+      // 维度4：WFH 福利（比例）
+      const wfhRatio = workDays === 0 ? 0 : (wfhDays / workDays);
+      const wfhScore = clamp(30 + 70 * wfhRatio, 0, 100); // 0天也给基础分（有些工作确实需要到岗）
+
+      // 维度5：假期福利（年假）
+      const vacScore = scoreFromBreakpoints(input.leaveDays, [
+        {x: 0, s: 22},
+        {x: 5, s: 40},
+        {x: 10, s: 62},
+        {x: 15, s: 80},
+        {x: 20, s: 90},
+        {x: 30, s: 96},
+      ]);
+
+      // 维度6：成长匹配（按学历&年限估算“合理时薪期望”）
+      const expected = 95 * eduFactor(input.education) * expFactor(input.years); // 约等于“期望时薪”
+      const ratio = salaryPerHour / expected;
+      const fitScore = clamp(35 + 65 * ratio, 0, 100);
+
+      // 总分权重（可在此调整）
+      const weights = {
+        pay: 0.35,
+        time: 0.25,
+        commute: 0.15,
+        wfh: 0.10,
+        vac: 0.10,
+        fit: 0.05,
+      };
+      const finalScore =
+        payScore * weights.pay +
+        timeScore * weights.time +
+        commuteScore * weights.commute +
+        wfhScore * weights.wfh +
+        vacScore * weights.vac +
+        fitScore * weights.fit;
+
+      // 点评文案（毒舌但不骂人：只骂数据）
+      const dimTexts = {
+        pay(){
+          if (salaryPerHour >= 220) return "时薪够硬：你是在上班，不是在做慈善。";
+          if (salaryPerHour >= 140) return "不丢人：这水平至少配得上“认真干活”。";
+          if (salaryPerHour >= 90)  return "勉强及格：想更爽？要么涨钱，要么少卖点时间。";
+          return "讲真有点心疼：你把青春打包甩卖了，价格还不高。";
+        },
+        time(){
+          if (weeklyTotalHours <= 40) return "下班像真的下班：这才叫可持续打工。";
+          if (weeklyTotalHours <= 48) return "略卷但还能呼吸：边界要守住，不然就默认被加。";
+          if (weeklyTotalHours <= 55) return "开始透支：你不是机器，电量也不支持你这么用。";
+          return "高强度模式：你的时间快成公司的固定资产了。";
+        },
+        commute(){
+          if (commutePerOfficeDay <= 0.5) return "通勤短得像开挂：恭喜你省下了大量情绪税。";
+          if (commutePerOfficeDay <= 1.0) return "还能忍：但别让换乘和高峰把你磨成社畜标本。";
+          if (commutePerOfficeDay <= 1.5) return "通勤在偷走你的体验：你每天都在给地铁交会员费。";
+          return "通勤过于离谱：搬家/换线/多 WFH，挑一个救命。";
+        },
+        wfh(){
+          if (wfhRatio >= 0.8) return "灵活到发光：通勤少、专注多，体验直接加分。";
+          if (wfhRatio >= 0.4) return "还不错：拿 WFH 去换深度工作，血赚。";
+          if (wfhRatio > 0) return "有点弹性：别浪费在摸鱼，留给需要专注的那几天。";
+          return "纯到岗：老板的安全感拉满，你的自由感清零。";
+        },
+        vac(){
+          if (input.leaveDays >= 20) return "年假够你找回人性：别省着，用完才是福利。";
+          if (input.leaveDays >= 12) return "还行：至少能让你偶尔想起生活不是 KPI。";
+          if (input.leaveDays >= 7)  return "一般：休息被碎片化就等于没休息，尽量连着休。";
+          return "年假少得像没写：长期跑下去，身体会替你抗议。";
+        },
+        fit(){
+          if (ratio >= 1.15) return "你这阶段拿这价，懂谈：属于赢麻了那一档。";
+          if (ratio >= 0.95) return "基本匹配：不赚也不亏，胜在稳。";
+          if (ratio >= 0.75) return "略低：要么成长足够猛，要么就该加钱/减负。";
+          return "明显偏低：要么你在修行，要么你该重新议价。";
+        }
+      };
+
+      const dims = [
+        {
+          key: "pay",
+          emoji: "💰",
+          name: "薪资效率（有效时薪）",
+          score: payScore,
+          value: fmtCurrencyPerHour(salaryPerHour),
+          comment: dimTexts.pay()
+        },
+        {
+          key: "time",
+          emoji: "⏱️",
+          name: "时间成本（每周总投入）",
+          score: timeScore,
+          value: round1(weeklyTotalHours) + " h/周",
+          comment: dimTexts.time()
+        },
+        {
+          key: "commute",
+          emoji: "🚇",
+          name: "通勤负担（到岗日）",
+          score: commuteScore,
+          value: round1(commutePerOfficeDay) + " h/天 × " + officeDays + " 天到岗",
+          comment: dimTexts.commute()
+        },
+        {
+          key: "wfh",
+          emoji: "🏠",
+          name: "WFH 灵活度",
+          score: wfhScore,
+          value: round0(wfhRatio*100) + "%（" + wfhDays + "/" + workDays + "）",
+          comment: dimTexts.wfh()
+        },
+        {
+          key: "vac",
+          emoji: "🌴",
+          name: "假期福利（年假）",
+          score: vacScore,
+          value: input.leaveDays + " 天/年",
+          comment: dimTexts.vac()
+        },
+        {
+          key: "fit",
+          emoji: "📈",
+          name: "成长匹配（阶段期望）",
+          score: fitScore,
+          value: "相对期望 " + round0(ratio*100) + "%",
+          comment: dimTexts.fit()
+        }
+      ];
+
+      const final = clamp(finalScore, 0, 100);
+      const t = tagFor(final);
+
+      const highlights = [
+        "有效时薪 " + fmtCurrencyPerHour(salaryPerHour),
+        "周投入 " + round1(weeklyTotalHours) + "h",
+        officeDays === 0 ? "本周全 WFH" : ("到岗 " + officeDays + " 天"),
+        "年假 " + input.leaveDays + " 天",
+        eduLabel(input.education) + " · " + input.years + " 年"
+      ];
+
+      return {
+        finalScore: final,
+        tag: t.tag,
+        tagColor: t.color,
+        dims,
+        meta: {
+          salaryPerHour,
+          weeklyTotalHours,
+          weeklyWorkHours,
+          weeklyCommuteHours,
+          annualTotalHours,
+          officeDays,
+          expected,
+          ratio,
+          effectiveWeeks
+        },
+        highlights
+      };
+    }
+
+    function validate(){
+      const salaryWan = parseFloat($("salaryWan").value);
+      const workDays = parseFloat($("workDays").value);
+      const workHours = parseFloat($("workHours").value);
+      const commuteHours = parseFloat($("commuteHours").value);
+      const wfhDays = parseFloat($("wfhDays").value);
+      const leaveDays = parseFloat($("leaveDays").value);
+      const education = $("education").value;
+      const years = parseFloat($("years").value);
+
+      const isNum = (x) => Number.isFinite(x);
+      if (![salaryWan, workDays, workHours, commuteHours, wfhDays, leaveDays, years].every(isNum)){
+        return { ok:false, msg: "别糊弄：所有字段都得是数字（可用小数）。" };
+      }
+      if (salaryWan <= 0) return { ok:false, msg: "年薪得 > 0。不然你是在做公益。" };
+      if (workDays <= 0 || workDays > 7) return { ok:false, msg: "每周工作天数建议 1～7。别给我写 9。 " };
+      if (workHours <= 0 || workHours > 24) return { ok:false, msg: "每天总工时建议 1～24。你不是永动机。" };
+      if (commuteHours < 0 || commuteHours > 6) return { ok:false, msg: "每天通勤时间建议 0～6。超过 6 属于硬核修行。" };
+      if (wfhDays < 0 || wfhDays > workDays) return { ok:false, msg: "WFH 天数不能超过每周工作天数。数学不背锅。" };
+      if (leaveDays < 0 || leaveDays > 60) return { ok:false, msg: "年假天数建议 0～60。填太离谱我就不信了。" };
+      if (years < 0 || years > 50) return { ok:false, msg: "工作年限建议 0～50。别穿越。" };
+
+      return {
+        ok:true,
+        input: { salaryWan, workDays, workHours, commuteHours, wfhDays, leaveDays, education, years }
+      };
+    }
+
+    function render(report){
+      $("finalScore").textContent = String(round0(report.finalScore));
+      $("finalTag").textContent = report.tag;
+      $("finalTag").style.color = report.tagColor;
+      setRing(report.finalScore);
+
+      const headlineMap = (s) => {
+        if (s >= 85) return "这份工：血赚。你卖的时间，换回了合理的价。";
+        if (s >= 70) return "还挺香：别自我感动，记得守边界。";
+        if (s >= 55) return "一般般：不亏不赚，主打一个平平无奇。";
+        if (s >= 40) return "有点亏：至少得优化一项（钱/时/路）。";
+        return "离谱：除非成长爆炸，否则建议及时止损。";
+      };
+      $("headline").textContent = headlineMap(report.finalScore);
+
+      const meta = report.meta;
+      $("summary").textContent =
+        `算法很直白：年薪 ÷（周投入×有效周数）。年假算你赚回来的时间；通勤算你白送的命。`;
+
+      buildChips(report.highlights);
+
+      // 关键指标：一眼读懂（不加糖）
+      const m = report.meta;
+      buildStats([
+        {
+          k: "有效时薪",
+          badge: "truth",
+          v: fmtCurrencyPerHour(m.salaryPerHour),
+          s: "通勤 + 年假都算进去了，别说我没考虑。"
+        },
+        {
+          k: "周总投入",
+          badge: "time",
+          v: round1(m.weeklyTotalHours) + " h/周",
+          s: "工作 + 通勤（只算到岗日），一分都不放过。"
+        },
+        {
+          k: "全年总投入",
+          badge: "year",
+          v: fmtHours(m.annualTotalHours),
+          s: "有效周数≈" + round1(m.effectiveWeeks) + "。你一年到底卖了多少小时。"
+        },
+        {
+          k: "通勤成本",
+          badge: "fare",
+          v: round1(m.weeklyCommuteHours) + " h/周",
+          s: (m.officeDays === 0) ? "本周全 WFH，地铁先别骄傲。" : ("到岗 " + m.officeDays + " 天/周。地铁：谢谢你。")
+        }
+      ]);
+
+      // 情景模拟：把 Stripe 的“模块/模式”思路用到这里（小改动，看增益）
+      const baseInput = lastInput;
+      const sims = [];
+      if (baseInput){
+        // 1) WFH +1 天
+        if (baseInput.wfhDays < baseInput.workDays){
+          const alt = {...baseInput, wfhDays: baseInput.wfhDays + 1};
+          const r2 = computeReport(alt);
+          const d = r2.finalScore - report.finalScore;
+          sims.push({
+            emoji:"🏠",
+            ttl:"WFH +1 天/周",
+            delta: (d>=0?"+":"") + round1(d) + " 分",
+            desc:"少跑一次通勤=少掉一截精神内耗。谈判里属于高杠杆项。"
+          });
+        }
+        // 2) 年假 +5 天
+        if (baseInput.leaveDays <= 55){
+          const alt = {...baseInput, leaveDays: baseInput.leaveDays + 5};
+          const r2 = computeReport(alt);
+          const d = r2.finalScore - report.finalScore;
+          sims.push({
+            emoji:"🌴",
+            ttl:"年假 +5 天",
+            delta: (d>=0?"+":"") + round1(d) + " 分",
+            desc:"你不是 KPI 的配件。多几天年假=把人性续上。"
+          });
+        }
+        // 3) 每天工时 -0.5
+        if (baseInput.workHours > 0.5){
+          const alt = {...baseInput, workHours: Math.max(0.5, baseInput.workHours - 0.5)};
+          const r2 = computeReport(alt);
+          const d = r2.finalScore - report.finalScore;
+          sims.push({
+            emoji:"⏱️",
+            ttl:"每天工时 -0.5",
+            delta: (d>=0?"+":"") + round1(d) + " 分",
+            desc:"把加班从默认关掉：这半小时经常比涨薪更能救命。"
+          });
+        }
+      }
+      buildSim(sims.slice(0,3));
+
+      // 建议动作：基于最低分的维度生成 2~3 条可执行建议
+      const dimsSorted = [...report.dims].sort((a,b)=>a.score-b.score);
+      const worst = dimsSorted.slice(0, 3);
+      const actions = [];
+      const inpt = lastInput;
+      const annualHours = m.annualTotalHours;
+      const salaryNow = inpt ? inpt.salaryWan * 10000 : NaN;
+      const targetHourly = 180; // 一个“更舒服”的标尺，可自行改
+      if (inpt){
+        worst.forEach(w=>{
+          if (w.key === "pay"){
+            const targetSalary = targetHourly * annualHours;
+            const deltaWan = (targetSalary - salaryNow) / 10000;
+            actions.push({
+              emoji:"💬",
+              ttl:"优先谈“单位时间”",
+              badge: isFinite(deltaWan) ? ("目标 +" + round1(Math.max(0, deltaWan)) + " 万/年") : "",
+              desc:"别只聊年薪：把话题拉到有效时薪。你卖的是时间，不是情怀。"
+            });
+          } else if (w.key === "time"){
+            actions.push({
+              emoji:"🧱",
+              ttl:"明确边界与节奏",
+              badge:"reduce hours",
+              desc:"把“例行加班”改回“偶发加班”：砍会、定下班线、交付说了算。"
+            });
+          } else if (w.key === "commute"){
+            actions.push({
+              emoji:"🗺️",
+              ttl:"优化通勤半径",
+              badge:"high leverage",
+              desc:"通勤是慢性消耗：争取 WFH/错峰/搬家/换线，挑一个把命省回来。"
+            });
+          } else if (w.key === "wfh"){
+            actions.push({
+              emoji:"🏠",
+              ttl:"争取灵活度",
+              badge:"policy",
+              desc:"能 WFH 就 WFH；必须到岗就集中协作，别把到岗变成打卡行为艺术。"
+            });
+          } else if (w.key === "vac"){
+            actions.push({
+              emoji:"🧘",
+              ttl:"把恢复写进计划",
+              badge:"recharge",
+              desc:"年假少就更要连着休：提前规划长周末，不然你会一直“没恢复好”。"
+            });
+          } else if (w.key === "fit"){
+            actions.push({
+              emoji:"📈",
+              ttl:"校准阶段目标",
+              badge:"growth",
+              desc:"回报低就得用成长补：学习曲线、晋升路径、可迁移能力，三件事写清楚。"
+            });
+          }
+        });
+      }
+      // 去重并控制条数
+      const seen = new Set();
+      const uniq = actions.filter(a=>{
+        const k = a.ttl;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      }).slice(0,3);
+      buildActions(uniq.length ? uniq : [{
+        emoji:"✨",
+        ttl:"继续保持",
+        badge:"steady",
+        desc:"你这份工挺均衡：继续卷也行，继续躺也行——但别骗自己。用情景模拟看看最该谈哪一刀。"
+      }]);
+
+      const dimsEl = $("dims");
+      dimsEl.innerHTML = "";
+      report.dims.forEach(d => dimsEl.appendChild(buildDim(d)));
+
+      $("tinyMeta").textContent =
+        `有效周数≈${round1(meta.effectiveWeeks)} · 期望时薪≈${round0(meta.expected)} ¥/h`;
+    }
+
+    // ===== 交互 =====
+    $("fillDemo").addEventListener("click", () => {
+      $("salaryWan").value = "35";
+      $("workDays").value = "5";
+      $("workHours").value = "9";
+      $("commuteHours").value = "1.2";
+      $("wfhDays").value = "2";
+      $("leaveDays").value = "12";
+      $("education").value = "bachelor";
+      $("years").value = "5";
+      setError("");
+    });
+
+    $("fillDemo2").addEventListener("click", () => $("fillDemo").click());
+
+    $("resetBtn").addEventListener("click", () => {
+      ["salaryWan","workDays","workHours","commuteHours","wfhDays","leaveDays","years"].forEach(id => $(id).value = "");
+      $("education").value = "bachelor";
+      setError("");
+      lastInput = null;
+      lastReport = null;
+      $("finalScore").textContent = "—";
+      $("finalTag").textContent = "等待输入";
+      $("finalTag").style.color = "var(--muted)";
+      $("headline").textContent = "把数字交出来，我来告诉你这份工到底值不值。";
+      $("summary").textContent = "提示：这是对比工具，不是安慰剂。你看到什么，就是什么。";
+      $("chips").innerHTML = "";
+      $("dims").innerHTML = "";
+      $("stats").innerHTML = "";
+      $("sim").innerHTML = "";
+      $("actionsList").innerHTML = "";
+      $("tinyMeta").textContent = "";
+      setRing(0);
+    });
+
+    let lastInput = null;
+    let lastReport = null;
+
+    $("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = validate();
+      if (!v.ok){
+        setError(v.msg);
+        return;
+      }
+      setError("");
+      lastInput = v.input;
+      lastReport = computeReport(v.input);
+      render(lastReport);
+    });
+
+    // 导出/复制/打印
+    $("copyBtn").addEventListener("click", async () => {
+      if (!lastReport || !lastInput){
+        setError("先生成毒舌报告，再来复制吐槽。");
+        return;
+      }
+      setError("");
+      const lines = [];
+      lines.push(`打工人雷达 · 工作性价比测试（模型 v1）`);
+      lines.push(`最终评分：${round0(lastReport.finalScore)} / 100（${lastReport.tag}）`);
+      lines.push(`输入：年薪 ${lastInput.salaryWan} 万；每周 ${lastInput.workDays} 天；每天 ${lastInput.workHours}h；通勤 ${lastInput.commuteHours}h；WFH ${lastInput.wfhDays} 天；年假 ${lastInput.leaveDays} 天；学历 ${eduLabel(lastInput.education)}；年限 ${lastInput.years} 年`);
+      lines.push(`关键：有效时薪 ${fmtCurrencyPerHour(lastReport.meta.salaryPerHour)}；周总投入 ${round1(lastReport.meta.weeklyTotalHours)}h；全年总投入 ${round0(lastReport.meta.annualTotalHours)}h`);
+      lines.push(`维度：`);
+      lastReport.dims.forEach(d=>{
+        lines.push(`- ${d.emoji} ${d.name}：${round0(d.score)} 分（${d.value}）｜${d.comment}`);
+      });
+      lines.push(`生成时间：${new Date().toLocaleString()}`);
+      const text = lines.join("\n");
+      try{
+        await navigator.clipboard.writeText(text);
+        $("copyBtn").textContent = "已复制";
+        setTimeout(()=> $("copyBtn").textContent = "复制吐槽", 1200);
+      }catch(err){
+        // 兼容：clipboard 失败时给出提示
+        setError("复制失败：浏览器可能不让你用剪贴板。用“打印（留档）”保存成 PDF 也行。");
+      }
+    });
+
+    $("jsonBtn").addEventListener("click", () => {
+      if (!lastReport || !lastInput){
+        setError("先生成毒舌报告，再导出证据。");
+        return;
+      }
+      setError("");
+      const payload = {
+        model: "v1",
+        generatedAt: new Date().toISOString(),
+        input: lastInput,
+        report: lastReport
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "打工人雷达-报告.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    $("printBtn").addEventListener("click", () => window.print());
+
+    // 方法弹窗
+    $("howBtn").addEventListener("click", () => $("howDlg").showModal());
+    $("closeHow").addEventListener("click", () => $("howDlg").close());
+    $("howDlg").addEventListener("click", (e) => {
+      const rect = $("howDlg").getBoundingClientRect();
+      const inDialog =
+        e.clientX >= rect.left && e.clientX <= rect.right &&
+        e.clientY >= rect.top && e.clientY <= rect.bottom;
+      if (!inDialog) $("howDlg").close();
+    });
+
+    // 初始环形
+    setRing(0);
+  </script>
+</body>
+</html>
